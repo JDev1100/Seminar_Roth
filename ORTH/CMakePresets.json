@@ -1,0 +1,21 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "clang64",
+      "displayName": "Clang64",
+      "description": "Ninja with the MSYS2 Clang64 compiler",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "environment": {
+        "PATH": "C:/tools/msys64/clang64/bin;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "C:/tools/msys64/clang64/bin/clang.exe",
+        "CMAKE_MAKE_PROGRAM": "C:/tools/msys64/clang64/bin/ninja.exe",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/out/install/clang64"
+      }
+    }
+  ]
+}
