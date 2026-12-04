@@ -1,15 +1,17 @@
 #include "ORTH.h"
 #include <stdio.h>
-#include <stdlib.h>
 
 char chInputArray[NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1];
 TVL_STR strTVLRaw[NUMBER_OF_ADDENDS];
 uint32_t u32NbDontCaresInTVLRaw[NUMBER_OF_ADDENDS];
 uint32_t u32NbLinesTVLExpanded;
 TVL_STR strTVLExpanded[NUMBER_OF_ADDENDS];
+uint32_t u32NbLinesPerAddendTVLExp[NUMBER_OF_ADDENDS];
 
 int main(void) 
 {
+
+#if MANUAL_INPUT  
   printf("Ausdruecke xk xk-1 ... x1 x0 eingeben, z.B. 110-\n\n");
 
   // Eingabe der Werte und Ueberpruefung ob Eingabe gueltig
@@ -27,36 +29,44 @@ int main(void)
     getchar();
     return 1;
   }
-
-  // Ausgabe des eingelesenen Arrays
-  fprintf(stdout, "\nFolgende Werte wurden eingelesen:\n");
-  for (int i = 0; i < NUMBER_OF_ADDENDS; i++) 
+#else
+  // Werte aus .txt-File einlesen.
+  FILE *f = fopen("..\\src\\Input.txt", "r");
+  if (!f)
   {
-    fprintf(stdout, "%s\n", chInputArray[i]);
+    fprintf(stdout, "\nFehler .txt-file nicht gefunden. Zum Beenden Enter druecken");
+    getchar();
+    return 3;
   }
+
+  // Daten ins Array kopieren
+  for (int i = 0; i < NUMBER_OF_ADDENDS; i++)
+  {
+    if (NUMBER_OF_VARIABLES == 4)
+    {
+      fscanf(f, "%4s", chInputArray[i]);
+    }
+    else
+    {
+      fprintf(stdout, "\nFehler Auslesen aus Textfile geht nur wenn NUMBER_OF_VARIABLES auf 4 eingestellt. Zum Beenden Enter druecken");
+      getchar();
+      return 4;
+    }
+  }
+#endif
 
   // Eingelesenes Array ins interne TVL-Format umwandeln
   ConvertStringsToTVL(strTVLRaw, chInputArray);
-  // Nur zum Debuggen, ob Konvertierung ins interne TVL-Format klappt
-  // fprintf(stdout, "\nErster Summand im TVL-Format:\n%d\n%d\n\n", strTVLRaw->u32Care, strTVLRaw->u32Value);
-
-  fprintf(stdout, "\nAnzahl Zeilen in erweiterter Darstellung: %u\n", u32NbLinesTVLExpanded);
 
   // Aus TVL-Rohdaten in eine Form ueberfuehren, in dem keine - mehr vorkommen.
   TVL_STR strTVLExpanded[u32NbLinesTVLExpanded]; // Array mit so vielen Zeilen wie benoetigt
-  ExpandTVL(strTVLExpanded, strTVLRaw); // Todo: Funktoiniert bisher nur fuer ein - pro Zeile
+  ExpandTVL(strTVLExpanded, strTVLRaw); // Todo: Funktioniert bisher nur fuer ein - pro Zeile
 
-  fprintf(stdout, "\nTVL in erweiterter Darstellung:\n\n");
-  for (int i = 0; i < u32NbLinesTVLExpanded; i++) 
-  {
-    fprintf(stdout, "%u\n", strTVLExpanded[i].u32Care);
-    fprintf(stdout, "%u\n\n", strTVLExpanded[i].u32Value);
-  }
-
+  // Ausgabe der eingegebenen Summanden und der Felder, die sie jeweils abdecken
+  PrintInputAndCoverage(strTVLExpanded, u32NbDontCaresInTVLRaw, chInputArray);
 
   uint32_t arCheckResult[1 << NUMBER_OF_VARIABLES] = {0};
   CheckCoverage(arCheckResult, strTVLExpanded, u32NbLinesTVLExpanded);
-
   // Checkresults ausgeben
   for (int i = 0; i < (1 << NUMBER_OF_VARIABLES); i++)
   {

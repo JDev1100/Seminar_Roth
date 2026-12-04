@@ -78,7 +78,7 @@ void ConvertStringsToTVL(TVL_STR arOut[NUMBER_OF_ADDENDS], const char arIn[NUMBE
 // TVL mit - zu einer Darstellung ohne - erweitern
 void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn)
 {
-  uint32_t u32LineCounterExpTVL = 0U; // Summandenuebergreifender Zeilenzaehler
+  uint32_t u32LineCounterExpTVL = 0U;   // Summandenuebergreifender Zeilenzaehler. Gibt an wieviele Zeilen der erweiterten TVL schon beschrieben sind.
 
   // Fuer alle Summanden
   for (uint32_t i = 0; i < NUMBER_OF_ADDENDS; i++)
@@ -104,7 +104,7 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn)
         // Bit fuer naechsten Durchlauf schonmal aus Dont-Care-Maske entfernen
         u32DontCareMask &= ~u32DontCareBit;
 
-        uint32_t u32NbLinesForCurAddendSoFar = 1U << j;
+        uint32_t u32NbLinesForCurAddendSoFar = 1U << j; // Anzahl Zeilen, die der aktuelle Summand in der TVL bisher beansprucht.
 
         for (uint32_t k = 0; k < u32NbLinesForCurAddendSoFar; k++)
         { 
@@ -121,7 +121,8 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn)
           arOut[u32LineCounterExpTVL + u32NbLinesForCurAddendSoFar + k].u32Value |= u32DontCareBit; // Wert auf 1 setzen
         }
       }
-    }
+    } // Ende else
+
     u32LineCounterExpTVL += (1U << u32NbDontCaresInTVLRaw[i]); // Zaehler hochzaehlen
   } // Ende Fuer alle Summanden
 }
@@ -135,4 +136,34 @@ void CheckCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
     // Die Abdeckung des jeweiligen Feldes hochzaehlen
     arOut[arIn[i].u32Value]++;
   }
+}
+
+// Funktion gibt die Summanden, die in chTVLDataAsChar stehen, sowie die Daten aus der erweiterten TVL arTVLExp aus.
+// Der Summand i (der in der Ein- bzw. Ausgabe in Zeile i+1 steht) hat dabei jeweils arNbDontCaresInTVL[i] dont cares.
+// Beim Aufruf muessen die drei Funktionsargumente zueinanderpassen. 
+void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1])
+{
+  fprintf(stdout, "\nTVL eingegebene Werte und jeweils abgedeckte Felder:\n");
+  uint32_t u32LineCounter = 0U;
+  // Fuer alle Summanden
+  for (int i = 0; i < NUMBER_OF_ADDENDS; i++) 
+  {
+    // Ausgabe des Summanden und aller Felder, die der Summand abdeckt, in einer Zeile
+    
+    uint32_t u32NbLinesOfAddend = 1U << arNbDontCaresInTVL[i]; // Anzahl Zeilen in erweiterter TVL fuer aktuellen Summanden der originalen TVL
+    fprintf(stdout, "Zeile %u: %s bedeckt ", (i+1), chTVLDataAsChar[i]);
+    for (int j = 0; j < u32NbLinesOfAddend; j++)
+    {
+      fprintf(stdout, "%u", arTVLExp[u32LineCounter + j].u32Value);
+
+      // Komma ausser beim letzten Wert des Summanden 
+      if (j < (u32NbLinesOfAddend - 1))
+      {
+        fprintf(stdout, ", ");
+      }
+    }
+    fprintf(stdout, "\n");
+    u32LineCounter += u32NbLinesOfAddend;
+  }
+  fprintf(stdout, "\n");
 }

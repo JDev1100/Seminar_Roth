@@ -1,5 +1,8 @@
 #include <stdint.h>
 
+#define INPUT_FILE_NAME "Input.txt"
+#define MANUAL_INPUT 0        // 1 um Matrix aus Textdatei auszulesen, 0 um Matrix manuell einzugeben 
+
 #define NUMBER_OF_VARIABLES 4 // Anzahl Eingaenge der Funktion
 #define NUMBER_OF_ADDENDS 4   // Max. Anzahl Ausdruecke, die verodert werden
 
@@ -29,3 +32,6 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn);
 
 // Funktion zum Ueberpruefen, welche Felder wie oft abgedeckt sind. Darf nur mit erweiterter TVL ohne dont cares gefuettert werden
 void CheckCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength);
+
+// Funktion zur Ausgabe der Summanden und der Felder, die sie jeweils abdecken
+void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1]);
