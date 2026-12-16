@@ -76,12 +76,12 @@ void ConvertStringsToTVL(TVL_STR arOut[NUMBER_OF_ADDENDS], const char arIn[NUMBE
 }
 
 // TVL mit - zu einer Darstellung ohne - erweitern
-void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn)
+void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends)
 {
   uint32_t u32LineCounterExpTVL = 0U;   // Summandenuebergreifender Zeilenzaehler. Gibt an wieviele Zeilen der erweiterten TVL schon beschrieben sind.
 
   // Fuer alle Summanden
-  for (uint32_t i = 0; i < NUMBER_OF_ADDENDS; i++)
+  for (uint32_t i = 0; i < u32NumberOfAddends; i++)
   {
     // Bit-Maske fuer die dont care Stellen initialisieren
     uint32_t u32DontCareMask = ONES_MASK & ~arIn[i].u32Care;
@@ -127,8 +127,9 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn)
   } // Ende Fuer alle Summanden
 }
 
-
-void CheckCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
+// Funktion zum Berechnen und Ausgeben der Anzahl an Ueberdeckungen fuer jedes Feld
+// Als Eingangsarrays duerfen nur erweiterte TVL, d.h. ohne dont cares, verwendet werden.
+void PrintNumbersOfCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
 {
   // Fuer alle Summanden
   for (uint32_t i = 0; i < u32ArrayLength; i++)
@@ -136,6 +137,13 @@ void CheckCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
     // Die Abdeckung des jeweiligen Feldes hochzaehlen
     arOut[arIn[i].u32Value]++;
   }
+
+  // Ausgabe
+  for (int i = 0; i < (1 << NUMBER_OF_VARIABLES); i++)
+  {
+    fprintf(stdout, "Abdeckung Original, Feld %d: %u\n", i, arOut[i]);
+  }
+  fprintf(stdout, "\n\n");
 }
 
 // Funktion gibt die Summanden, die in chTVLDataAsChar stehen, sowie die Daten aus der erweiterten TVL arTVLExp aus.
@@ -143,19 +151,18 @@ void CheckCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
 // Beim Aufruf muessen die drei Funktionsargumente zueinanderpassen. 
 void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1])
 {
-  fprintf(stdout, "\nTVL eingegebene Werte und jeweils abgedeckte Felder:\n");
+  fprintf(stdout, "\nEingegebene TVL, Werte und jeweils abgedeckte Felder:\n");
   uint32_t u32LineCounter = 0U;
   // Fuer alle Summanden
   for (int i = 0; i < NUMBER_OF_ADDENDS; i++) 
   {
     // Ausgabe des Summanden und aller Felder, die der Summand abdeckt, in einer Zeile
-    
+
     uint32_t u32NbLinesOfAddend = 1U << arNbDontCaresInTVL[i]; // Anzahl Zeilen in erweiterter TVL fuer aktuellen Summanden der originalen TVL
     fprintf(stdout, "Zeile %u: %s bedeckt ", (i+1), chTVLDataAsChar[i]);
     for (int j = 0; j < u32NbLinesOfAddend; j++)
     {
       fprintf(stdout, "%u", arTVLExp[u32LineCounter + j].u32Value);
-
       // Komma ausser beim letzten Wert des Summanden 
       if (j < (u32NbLinesOfAddend - 1))
       {
@@ -166,4 +173,145 @@ void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, char
     u32LineCounter += u32NbLinesOfAddend;
   }
   fprintf(stdout, "\n");
+}
+
+// Funktion prueft, ob strAbsorbed vollstaendig in strAbsorbing liegt, d.h. vollstaendig von strAbsorbing absorbiert wird
+bool boCheckAbsorption(TVL_STR strAbsorbing, TVL_STR strAbsorbed)
+{
+  // Alle Dont-Care-Stellen in arTVLIn[j] muessen auch Dont-Care-Stellen in arTVLIn[i] sein
+  bool boDontCareCondition = ((strAbsorbing.u32Care & ~strAbsorbed.u32Care) == 0U);
+  
+  // An den festgelegten Stellen von arTVLIn[i] darf es keine unterschiedlichen Werte (0/1-Paare) von arTVLIn[i] und arTVLIn[j] geben
+  bool boSameValueCondition = ((strAbsorbing.u32Care & (strAbsorbing.u32Value ^ strAbsorbed.u32Value)) == 0U);
+
+  if (boDontCareCondition && boSameValueCondition)
+  {
+    return true;
+  }
+  else
+  {
+    return false;
+  }
+}
+
+// Funktion ueberprueft fuer alle Summanden der Eingangs-TVL, ob Summanden ueberfluessig sind (Duplikate oder direkt absorbiert)
+void FindAbsorptionFrame(bool *arboAddendAbsorbed, TVL_STR *arTVLIn)
+{
+  // Fuer alle Summanden
+  for (uint32_t i = 0; i < NUMBER_OF_ADDENDS; i++)
+  {
+    // Summand in arTVLIn[i] ist fest.
+    for (uint32_t j = i+1; j < NUMBER_OF_ADDENDS; j++)
+    {
+      if (boCheckAbsorption(arTVLIn[j], arTVLIn[i])) // Wird der feste Summand in einem anderen absorbiert?
+      {
+        arboAddendAbsorbed[i] = true;
+      }
+      else if (boCheckAbsorption(arTVLIn[i], arTVLIn[j])) // Wird der andere Summand im festen Summanden absorbiert?
+      {
+        arboAddendAbsorbed[j] = true;             
+      }
+    }
+  }
+}
+
+/************************************************************************************************
+* // Funktion zur Orthogonalisierung
+* 1. Pruefen, ob Summanden direkt absorbiert werden und ggf. ohne diese weiterrechnen
+* 2. Einen Summanden festhalten, im naechsten Summanden, der mit diesem kein 0/1-Paar bildet, 
+     das niederwertigste Dont-Care-Bit aufspalten.
+* 3. Pruefen ob nun einer der beiden neuen Summanden in einem anderen Summanden absorbiert wird
+* 4. Wiederholen bis es keine Summanden gemaess 2. mehr gibt
+************************************************************************************************/
+void CalcOrthTVL(TVL_STR *arTVLOrth, uint32_t *pu32OrthLength, TVL_STR *arTVLIn)
+{
+  bool boAddendAbsorbed[NUMBER_OF_ADDENDS] = {0}; // Gibt an ob der jeweilige Summand absorbiert wird
+
+  // Doppelte und direkt absorbierte Summanden finden
+  FindAbsorptionFrame(boAddendAbsorbed, arTVLIn);
+
+  TVL_STR strCleanedTVL[1U << NUMBER_OF_VARIABLES]; // Bereinigte TVL (ohne die direkt absorbierten Summanden)
+  uint32_t u32NbAddendsCleanedTVL = 0; // Anzahl Summanden in bereinigter TVL
+  // Array mit der bereinigten TVL
+  for (uint32_t i = 0; i < NUMBER_OF_ADDENDS; i++)
+  {
+    // Absorbierte Terme nicht beruecksichtigen
+    if (!boAddendAbsorbed[i])
+    {
+      strCleanedTVL[u32NbAddendsCleanedTVL] = arTVLIn[i];
+      u32NbAddendsCleanedTVL++;
+    }
+  }
+
+  uint32_t u32CurrentLength; // Aktuelle Laenge der TVL (variiert waehrend Orthogonalisierung da immer wieder aufgespalten und absorbiert wird)
+  u32CurrentLength = u32NbAddendsCleanedTVL;
+
+  // Fuer alle Summanden der bereinigten TVL
+  for (uint32_t i = 0; i < u32NbAddendsCleanedTVL; i++)
+  {
+    // Summand mit Index i ist fest
+
+    // Nun fuer alle nachfolgenden Summanden mit Index j (Achtung, Summanden aendern sich)
+    // Wenn 0/1-Paar der Summanden i und j, keine Ueberdeckung -> Summand mit Index j beibehalten
+    // Sonst gibt es eine Ueberdeckung, dann iterativ aufspalten 
+    for (uint32_t j = i+1; j < u32CurrentLength; j++)
+    {
+      // Nach 0/1-Paaren suchen
+      uint32_t u32ZeroOnePairs = (strCleanedTVL[i].u32Value ^ strCleanedTVL[j].u32Value) & strCleanedTVL[i].u32Care & strCleanedTVL[j].u32Care;
+      if (u32ZeroOnePairs)
+      {
+        // Es gibt mindestens ein 0/1-Paar -> Aufspalten bringt nichts weil sowieso keine Ueberdeckung
+        continue;
+      }
+      else
+      {
+        // Wird der im Summand mit Index j vom Summanden mit Index i absorbiert?
+        if (boCheckAbsorption(strCleanedTVL[i], strCleanedTVL[j]))
+        {
+          // 
+          for (uint32_t k = j; k < (u32CurrentLength - 1); k++)
+          {
+            strCleanedTVL[k] = strCleanedTVL[k+1];
+          }
+          u32CurrentLength--; // TVL wird kuerzer, da absorbierter Summand gestrichen
+          j--; // An Index j steht nun der Wert von Index j+1, der wuerde sonst ausgelassen werden 
+          continue;
+        }
+        // Niederwertigstes Dont-Care-Bit des Summanden an einer Stelle, wo der feste Summand kein Dont-Care-Bit hat, finden
+        uint32_t u32PossibleSplitBits = strCleanedTVL[i].u32Care & ~strCleanedTVL[j].u32Care; // Hier kommt nie Null heraus, weil es sonst vorher absorbiert worden waere
+        uint32_t u32BitToSplitAt = u32PossibleSplitBits & -u32PossibleSplitBits; // Niederwertigstes nehmen
+
+        // Aufspalten:
+        // Den Summand, der KEIN 0/1-Paar mit dem Summanden mit Index i bildet, anhaengen.
+        strCleanedTVL[u32CurrentLength] = strCleanedTVL[j];         // Original an TVL anhaengen
+        strCleanedTVL[u32CurrentLength].u32Care |= u32BitToSplitAt; // Care-Bit setzen
+        strCleanedTVL[u32CurrentLength].u32Value &= ~u32BitToSplitAt;
+        strCleanedTVL[u32CurrentLength].u32Value |= (strCleanedTVL[i].u32Value & u32BitToSplitAt); // Wert an aufgespaltener Stelle gleich wie beim festen -> KEIN 0/1-Paar
+        // Der neue Summand, der ein 0/1-Paar mit dem Summanden mit Index i bildet, kommt an die Stelle des urspruenglichen.
+        strCleanedTVL[j].u32Care |= u32BitToSplitAt;
+        strCleanedTVL[j].u32Value &= ~u32BitToSplitAt;
+        strCleanedTVL[j].u32Value |= ((~(strCleanedTVL[i].u32Value)) & u32BitToSplitAt); // Wert an aufgespaltener Stelle anders als beim festen -> 0/1-Paar
+        
+        u32CurrentLength++; // Laenge wurde um 1 erhoeht
+      }
+    }
+  }
+
+  // Ausgabepuffer beschreiben
+  for (uint32_t i = 0; i < u32CurrentLength; i++)
+  {
+    arTVLOrth[i] = strCleanedTVL[i];
+  }
+  *pu32OrthLength = u32CurrentLength;
+
+}
+
+// Funktion gibt ternaeren Vektor als String zurueck (todo: Funktionscode pruefen, ist KI-Code)
+void TVL_ToString(const TVL_STR *v, uint32_t n, char *out)
+{
+    for (uint32_t p = 0; p < n; ++p) {
+        uint32_t m = UINT32_C(1) << (n - 1 - p);
+        out[p] = !(v->u32Care & m) ? '-' : (v->u32Value & m) ? '1' : '0';
+    }
+    out[n] = '\0';
 }

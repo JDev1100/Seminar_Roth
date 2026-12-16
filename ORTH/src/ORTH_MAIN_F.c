@@ -6,7 +6,11 @@ TVL_STR strTVLRaw[NUMBER_OF_ADDENDS];
 uint32_t u32NbDontCaresInTVLRaw[NUMBER_OF_ADDENDS];
 uint32_t u32NbLinesTVLExpanded;
 TVL_STR strTVLExpanded[NUMBER_OF_ADDENDS];
+uint32_t arCoverageNumbers[1 << NUMBER_OF_VARIABLES] = {0};
 uint32_t u32NbLinesPerAddendTVLExp[NUMBER_OF_ADDENDS];
+TVL_STR strTVLOrthogonalized[NUMBER_OF_ADDENDS];
+
+TVL_STR strCleanedArray[NUMBER_OF_ADDENDS];
 
 int main(void) 
 {
@@ -60,18 +64,32 @@ int main(void)
 
   // Aus TVL-Rohdaten in eine Form ueberfuehren, in dem keine - mehr vorkommen.
   TVL_STR strTVLExpanded[u32NbLinesTVLExpanded]; // Array mit so vielen Zeilen wie benoetigt
-  ExpandTVL(strTVLExpanded, strTVLRaw); // Todo: Funktioniert bisher nur fuer ein - pro Zeile
+  ExpandTVL(strTVLExpanded, strTVLRaw, NUMBER_OF_ADDENDS);
 
   // Ausgabe der eingegebenen Summanden und der Felder, die sie jeweils abdecken
   PrintInputAndCoverage(strTVLExpanded, u32NbDontCaresInTVLRaw, chInputArray);
 
-  uint32_t arCheckResult[1 << NUMBER_OF_VARIABLES] = {0};
-  CheckCoverage(arCheckResult, strTVLExpanded, u32NbLinesTVLExpanded);
-  // Checkresults ausgeben
-  for (int i = 0; i < (1 << NUMBER_OF_VARIABLES); i++)
+  // Ausgabe der Anzahl an Ueberdeckungen auf jedem Feld bei der eingegebenen TVL
+  PrintNumbersOfCoverage(arCoverageNumbers, strTVLExpanded, u32NbLinesTVLExpanded);
+
+  // Orthogonalisierung berechnen
+  uint32_t u32LengthOfOrth = 0;
+  CalcOrthTVL(strTVLOrthogonalized, &u32LengthOfOrth, strTVLRaw);
+
+  // Ausgabe orthogonalisierte TVL
+  char chOrthTVLOut[u32LengthOfOrth][NUMBER_OF_VARIABLES + 1];
+  fprintf(stdout, "Orthogonalisierte TVL, Werte und jeweils abgedeckte Felder:\n");
+  for (uint32_t i = 0; i < u32LengthOfOrth; i++)
   {
-    fprintf(stdout, "Abdeckung Original, Feld %d: %u\n", i, arCheckResult[i]);
+    TVL_ToString(&strTVLOrthogonalized[i], NUMBER_OF_VARIABLES, chOrthTVLOut[i]);
+    fprintf(stdout, "Zeile %u: %s\n", (i+1), chOrthTVLOut[i]);
   }
+
+  // todo:
+  // Orth.-Funktion mit verschiedenen Belegungen durchtesten -> bisher nur fuer eine einzige gemacht da Vergleich bisher noch manuell
+  // Checks fuer orthogonalisierte TVL. 
+  // Die Funktionen ConvertStringsToTVL, ExpandTVL etc. muessen dazu ggf. noch leicht angepasst werden,
+  // weil dort "hart" kodiert mit NUMBER_OF_ADDENDS gearbeitet wird  
 
   
   // Warten auf Eingabe zum Beenden
