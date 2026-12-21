@@ -2,13 +2,13 @@
 #include <stdbool.h>
 
 #define INPUT_FILE_NAME "Input.txt"
-#define MANUAL_INPUT 0        // 1 um Matrix aus Textdatei auszulesen, 0 um Matrix manuell einzugeben 
+#define MANUAL_INPUT 0         // 1 um Matrix aus Textdatei auszulesen, 0 um Matrix manuell einzugeben 
 
 #define NUMBER_OF_VARIABLES 4U // Anzahl Eingaenge der Funktion
 #define NUMBER_OF_ADDENDS 4U   // Max. Anzahl Ausdruecke, die verodert werden
 #define NUMBER_OF_FIELDS (1U << NUMBER_OF_VARIABLES)
 
-#define ONES_MASK ((1U << NUMBER_OF_VARIABLES) - 1) // Bit-Maske der Laenge NUMBER_OF_VARIABLES mit Einsen
+#define ONES_MASK ((1U << NUMBER_OF_VARIABLES) - 1) // Bit-Maske mit NUMBER_OF_VARIABLES Bits mit jeweils Wert 1
 
 #define NAME_ORIG_TVL "TVL Eingabe"
 #define NAME_ORTH_TVL "TVL orthogonalisiert" 
@@ -64,8 +64,8 @@ void CalcOrthTVL(TVL_STR *arTVLOrth, uint32_t *pu32OrthLength, TVL_STR *arTVLIn)
 // Funktion zur Ausgabe einer TVL als String
 void TVL_ToString(const TVL_STR *v, uint32_t n, char *out);
 
-// Funktion zum Ueberpruefen ob beide TVL die gleichen Felder abdecken
+// Funktion zum Ueberpruefen, ob beide TVL die gleichen Felder abdecken
 void CoverageCheck(const uint32_t *arOrigCovExp, const uint32_t *arOrthCovExp);
 
-// Funktion zum Ueberpruefen ob es keine Ueberdeckung zwischen den Summanden der orthogonalisierten TVL gibt
+// Funktion zum Ueberpruefen, ob es keine Ueberdeckung zwischen den Summanden der orthogonalisierten TVL gibt
 void NoOverlapCheck(const uint32_t *arOrthCovExp);

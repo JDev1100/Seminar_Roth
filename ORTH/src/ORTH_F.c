@@ -282,7 +282,7 @@ void CalcOrthTVL(TVL_STR *arTVLOrth, uint32_t *pu32OrthLength, TVL_STR *arTVLIn)
           {
             strCleanedTVL[k] = strCleanedTVL[k+1];
           }
-          u32CurrentLength--; // TVL wird kuerzer, da absorbierter Summand gestrichen
+          u32CurrentLength--; // TVL wird kuerzer, da absorbierter Summand gestrichen wird
           j--; // An Index j steht nun der Wert von Index j+1, der wuerde sonst ausgelassen werden 
           continue;
         }

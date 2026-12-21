@@ -93,7 +93,7 @@ int main(void)
     TVL_ToString(&strTVLOrth[i], NUMBER_OF_VARIABLES, chOrthTVL[i]);
   }
 
-  // Anzahl Dont-Care-Stellen in jeder Zeile der orth. TVL initialisieren
+  // Anzahl Dont-Care-Stellen in jeder Zeile der orthogonalisierten TVL initialisieren
   uint32_t aru32NbDontCaresInTVLOrth[u32LengthOfOrth]; 
   for (uint32_t i = 0; i < u32LengthOfOrth; i++)
   {
