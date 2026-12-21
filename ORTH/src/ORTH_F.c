@@ -43,10 +43,14 @@ int32_t i32ReadInputAndCheckValidity(void)
   return 0;
 }
 
-void ConvertStringsToTVL(TVL_STR arOut[NUMBER_OF_ADDENDS], const char arIn[NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1])
+// Funktion zum Konvertieren des Arrays mit den Strings in ein Array mit TVL_STR. Returnwert ist Anzahl benoetigter Zeilen, wenn man es ohne Dont-Cares darstellen will.
+// ACHTUNG! arOut muss ein mit Null initialisiertes Array sein!
+void ConvertStringsToTVL(TVL_STR *arOut, uint32_t *u32NbLinesForTVLExp, uint32_t *u32NbDontCaresInTVL , uint32_t u32LengthOfTVL, const char arIn[][NUMBER_OF_VARIABLES + 1])
 {
+  *u32NbLinesForTVLExp = 0U;
+
   // Fuer alle Summanden
-  for(int i = 0; i < NUMBER_OF_ADDENDS; i++)
+  for(int i = 0; i < u32LengthOfTVL; i++)
   {
     // Fuer alle Stellen
     for (int j = 0; j < NUMBER_OF_VARIABLES; j++)
@@ -66,12 +70,12 @@ void ConvertStringsToTVL(TVL_STR arOut[NUMBER_OF_ADDENDS], const char arIn[NUMBE
       {
         // arIn[i][j] steht auf -, daher Care- und Valuebit beide auf 0 belassen
 
-        // Anzahl dont cares in Zeile mitzaehlen
-        u32NbDontCaresInTVLRaw[i]++;
+        // Anzahl Dont-Cares in Zeile mitzaehlen
+        u32NbDontCaresInTVL[i]++;
       }
     }
-    // Anzahl Zeilen expandierte TVL, um eine Zeile mit - darzustellen, ist 2^(Anzahl - in der Zeile)
-    u32NbLinesTVLExpanded += (1 << u32NbDontCaresInTVLRaw[i]);
+    // Um eine Zeile, die n Dont-Care-Stellen enthaelt, ohne Dont-Cares darzustellen, braucht man 2^n Zeilen
+    *u32NbLinesForTVLExp += (1 << u32NbDontCaresInTVL[i]);
   }
 }
 
@@ -83,10 +87,10 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends)
   // Fuer alle Summanden
   for (uint32_t i = 0; i < u32NumberOfAddends; i++)
   {
-    // Bit-Maske fuer die dont care Stellen initialisieren
+    // Bit-Maske fuer die Dont-Care Stellen initialisieren
     uint32_t u32DontCareMask = ONES_MASK & ~arIn[i].u32Care;
 
-    // Wenn keine dont cares in der Zeile, Wert einfach kopieren
+    // Wenn keine Dont-Cares in der Zeile, Wert einfach kopieren
     if (!u32DontCareMask)
     {
       arOut[u32LineCounterExpTVL] = arIn[i];
@@ -99,7 +103,7 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends)
       // Fuer alle Dont-Care-Stellen der Zeile (von rechts nach links)
       for (uint32_t j = 0; j < u32NbDontCaresInTVLRaw[i]; j++)
       {
-        // Am weitesten rechts liegendes dont care Bit finden
+        // Am weitesten rechts liegendes Dont-Care Bit finden
         uint32_t u32DontCareBit = u32DontCareMask & -u32DontCareMask;
         // Bit fuer naechsten Durchlauf schonmal aus Dont-Care-Maske entfernen
         u32DontCareMask &= ~u32DontCareBit;
@@ -112,7 +116,7 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends)
           // Zuerst ins Expanded TVL Array reinkopieren, dann dort Care-Bit auf 1 setzen. Ergebnis in naechste Zeile kopieren.
           // Dort dann noch Value-Bit auf 1 setzen, sodass man beide Moeglichkeiten hat.
 
-          // Bei vorhandenen Zeilen an der aktuellen dont care Stelle das - durch 0 ersetzen
+          // Bei vorhandenen Zeilen an der aktuellen Dont-Care Stelle das - durch 0 ersetzen
           arOut[u32LineCounterExpTVL + k].u32Care |= u32DontCareBit;
           arOut[u32LineCounterExpTVL + k].u32Value &= ~u32DontCareBit; // Wert (sicherheitshalber) auf 0 setzen
           
@@ -128,33 +132,38 @@ void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends)
 }
 
 // Funktion zum Berechnen und Ausgeben der Anzahl an Ueberdeckungen fuer jedes Feld
-// Als Eingangsarrays duerfen nur erweiterte TVL, d.h. ohne dont cares, verwendet werden.
-void PrintNumbersOfCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength)
+// Als Eingangsarrays duerfen nur erweiterte TVL, d.h. ohne Dont-Cares, verwendet werden.
+void PrintNumbersOfCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength, const char *u32TVLName)
 {
-  // Fuer alle Summanden
+  // Anzahl Abdeckungen fuer alle Felder mit Null initialisieren 
   for (uint32_t i = 0; i < u32ArrayLength; i++)
   {
-    // Die Abdeckung des jeweiligen Feldes hochzaehlen
+    arOut[arIn[i].u32Value] = 0U;
+  }
+
+  // Fuer alle Summanden die Abdeckung des jeweiligen Feldes hochzaehlen
+  for (uint32_t i = 0; i < u32ArrayLength; i++)
+  {
     arOut[arIn[i].u32Value]++;
   }
 
   // Ausgabe
-  for (int i = 0; i < (1 << NUMBER_OF_VARIABLES); i++)
+  fprintf(stdout, "\nAbdeckung %s\n", u32TVLName);
+  for (uint32_t i = 0; i < (1 << NUMBER_OF_VARIABLES); i++)
   {
-    fprintf(stdout, "Abdeckung Original, Feld %d: %u\n", i, arOut[i]);
+    fprintf(stdout, "Feld %d: %u\n", i, arOut[i]);
   }
-  fprintf(stdout, "\n\n");
 }
 
 // Funktion gibt die Summanden, die in chTVLDataAsChar stehen, sowie die Daten aus der erweiterten TVL arTVLExp aus.
 // Der Summand i (der in der Ein- bzw. Ausgabe in Zeile i+1 steht) hat dabei jeweils arNbDontCaresInTVL[i] dont cares.
-// Beim Aufruf muessen die drei Funktionsargumente zueinanderpassen. 
-void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1])
+// Beim Aufruf muessen die Funktionsargumente zueinanderpassen. 
+void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, uint32_t u32LengthOfTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1], const char *u32TVLName)
 {
-  fprintf(stdout, "\nEingegebene TVL, Werte und jeweils abgedeckte Felder:\n");
+  fprintf(stdout, "\n%s, Werte und jeweils abgedeckte Felder:\n", u32TVLName);
   uint32_t u32LineCounter = 0U;
   // Fuer alle Summanden
-  for (int i = 0; i < NUMBER_OF_ADDENDS; i++) 
+  for (int i = 0; i < u32LengthOfTVL; i++) 
   {
     // Ausgabe des Summanden und aller Felder, die der Summand abdeckt, in einer Zeile
 
@@ -282,14 +291,14 @@ void CalcOrthTVL(TVL_STR *arTVLOrth, uint32_t *pu32OrthLength, TVL_STR *arTVLIn)
         uint32_t u32BitToSplitAt = u32PossibleSplitBits & -u32PossibleSplitBits; // Niederwertigstes nehmen
 
         // Aufspalten:
-        // Den Summand, der KEIN 0/1-Paar mit dem Summanden mit Index i bildet, anhaengen.
+        // Den Summanden, der KEIN 0/1-Paar mit dem Summanden mit Index i bildet (d.h. gleiche Wert an aufgespaltener Stelle), anhaengen.
         strCleanedTVL[u32CurrentLength] = strCleanedTVL[j];         // Original an TVL anhaengen
         strCleanedTVL[u32CurrentLength].u32Care |= u32BitToSplitAt; // Care-Bit setzen
         strCleanedTVL[u32CurrentLength].u32Value &= ~u32BitToSplitAt;
         strCleanedTVL[u32CurrentLength].u32Value |= (strCleanedTVL[i].u32Value & u32BitToSplitAt); // Wert an aufgespaltener Stelle gleich wie beim festen -> KEIN 0/1-Paar
-        // Der neue Summand, der ein 0/1-Paar mit dem Summanden mit Index i bildet, kommt an die Stelle des urspruenglichen.
+        // Der neue Summand, der ein 0/1-Paar mit dem Summanden mit Index i bildet (d.h. anderer Wert an aufgespaltener Stelle), kommt an die Stelle des urspruenglichen.
         strCleanedTVL[j].u32Care |= u32BitToSplitAt;
-        strCleanedTVL[j].u32Value &= ~u32BitToSplitAt;
+        strCleanedTVL[j].u32Value &= ~u32BitToSplitAt; 
         strCleanedTVL[j].u32Value |= ((~(strCleanedTVL[i].u32Value)) & u32BitToSplitAt); // Wert an aufgespaltener Stelle anders als beim festen -> 0/1-Paar
         
         u32CurrentLength++; // Laenge wurde um 1 erhoeht
@@ -314,4 +323,39 @@ void TVL_ToString(const TVL_STR *v, uint32_t n, char *out)
         out[p] = !(v->u32Care & m) ? '-' : (v->u32Value & m) ? '1' : '0';
     }
     out[n] = '\0';
+}
+
+// Funktion zum Ueberpruefen ob beide TVL die gleichen Felder abdecken
+void CoverageCheck(const uint32_t *arOrigCovExp, const uint32_t *arOrthCovExp)
+{
+  for (uint32_t i = 0; i < (1U << NUMBER_OF_VARIABLES); i++) 
+  {
+    // Wenn eine der beiden TVL (urspruengliche und orthogonalisierte) das jeweilige Feld i abdeckt und die andere nicht,
+    // ist die Orthogonalisierung falsch, weil es einen Unterschied bei den Abdeckungen gibt.
+    // Verwendung von !! damit bitweises XOR hier auch funktioniert, wenn Feld mehrfach abgedeckt ist
+    if (!!arOrigCovExp[i] ^ !!arOrthCovExp[i]) 
+    {
+      fprintf(stdout, "\nCheck gleiche Abdeckung fehlgeschlagen.\n");
+      return;
+    }
+  }
+
+  fprintf(stdout, "\nCheck gleiche Abdeckung erfolgreich.\n");
+}
+
+// Funktion zum Ueberpruefen ob es keine Ueberdeckung zwischen den Summanden der orthogonalisierten TVL gibt
+void NoOverlapCheck(const uint32_t *arOrthCovExp)
+{
+  for (uint32_t i = 0; i < (1U << NUMBER_OF_VARIABLES); i++)
+  {
+    // Wenn ein Feld durch die orthogonalisierte TVL doppelt abgedeckt ist, ist die Orthogonalisierung falsch.
+    // Die Orthogonalisierung soll ja gerade solche Ueberdeckungen eliminieren.
+    if (arOrthCovExp[i] > 1U)
+    {
+      fprintf(stdout, "\nCheck keine Ueberdeckung fehlgeschlagen.\n");
+      return;
+    }
+  }
+
+  fprintf(stdout, "Check keine Ueberdeckung erfolgreich.\n");
 }
