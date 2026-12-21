@@ -2,7 +2,10 @@
 #include <stdbool.h>
 
 #define INPUT_FILE_NAME "Input.txt"
-#define MANUAL_INPUT 0         // 1 um Matrix aus Textdatei auszulesen, 0 um Matrix manuell einzugeben 
+#define MANUAL_INPUT 0         // 1 um Matrix aus Textdatei auszulesen, 0 um Matrix manuell einzugeben
+
+#define STRINGIFY_INPUT(x) #x                           // Gibt Input als String zurueck
+#define VALUE_OF_MACRO_AS_STRING(x) STRINGIFY_INPUT(x)  // Gibt Wert des Makros als String zurueck
 
 #define NUMBER_OF_VARIABLES 4U // Anzahl Eingaenge der Funktion
 #define NUMBER_OF_ADDENDS 4U   // Max. Anzahl Ausdruecke, die verodert werden
@@ -22,36 +25,39 @@ typedef struct TVL_STRUCT
 
 // Daten der eingegebenen TVL
 extern char chInputArray[NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1]; // Array fuer Input als Char
-extern TVL_STR strTVLRaw[NUMBER_OF_ADDENDS];                          // Array fuer Input als TVL (roh)
+extern TVL_STR arTVLRaw[NUMBER_OF_ADDENDS];                           // Array fuer Input als TVL (roh)
 extern uint32_t u32NbDontCaresInTVLRaw[NUMBER_OF_ADDENDS];            // Array Anzahl Dont-Cares in der jeweiligen Zeile der _urspruenglichen_ TVL
 extern uint32_t u32NbLinesTVLOrigExp;                                 // Anzahl benoetigte Zeilen um urspruengliche TVL ohne Dont-Cares darzustellen
 
-extern uint32_t arCoverageNumbersOrig[1 << NUMBER_OF_VARIABLES];      // Anzahl Abdeckungen der Felder der urspr. TVL. Index i entspricht Feld i, zB Index 8 entspricht binaer 1000 bei vier Variablen
+extern uint32_t arCoverageNumbersOrig[NUMBER_OF_FIELDS];              // Anzahl Abdeckungen der Felder der urspr. TVL. Index i entspricht Feld i, zB Index 8 entspricht binaer 1000 bei vier Variablen
 
 // Daten der orthogonalisierten TVL
-// TVL_STR strTVLOrth[];               // Array-Groesse zur Laufzeit -> lokal      // Array orthogonalisierte TVL im internen Format
-extern uint32_t u32LengthOfOrth;                                                   // Anzahl Summanden der _orthogonalisierten_ TVL
+// TVL_STR arTVLOrth[];               // Array-Groesse zur Laufzeit -> lokal       // Array orthogonalisierte TVL im internen Format
+extern uint32_t u32NbAddendsTVLOrth;                                               // Anzahl Summanden der _orthogonalisierten_ TVL
 // uint32_t u32NbDontCaresInTVLOrth[]; // Array-Groesse zur Laufzeit -> lokal      // Array Anzahl Dont-Cares in der jeweiligen Zeile der _orthogonalisierten_ TVL
 extern uint32_t u32NbLinesTVLOrthExp;                                              // Anzahl benoetigte Summanden, um _orthogonalisierte_ TVL ohne Dont-Cares darzustellen
 
-extern uint32_t arCoverageNumbersOrth[1 << NUMBER_OF_VARIABLES];      // Anzahl Abdeckungen der Felder der orth. TVL. Index i entspricht Feld i, zB Index 8 entspricht binaer 1000 bei vier Variablen
+extern uint32_t arCoverageNumbersOrth[NUMBER_OF_FIELDS];              // Anzahl Abdeckungen der Felder der orth. TVL. Index i entspricht Feld i, zB Index 8 entspricht binaer 1000 bei vier Variablen
 
 
-// Funktion fuer Eingabe der Werte. Beschreibt globale Variable, Return-Wert ist ein Fehlercode.
-int32_t i32ReadInputAndCheckValidity(void);
+/************************************************************************************************
+*                       Funktionsdeklarationen Funktionen fuer Eingabe                          *
+************************************************************************************************/
+// Hilfsfunktion fuer manuelle Eingabe der Werte.
+int32_t i32ReadInputAndCheckValidity(char archInput[NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1]);
 
-// Funktion zum Konvertieren des Arrays mit den Strings in ein Array mit TVL_STR. Returnwert ist Anzahl benoetigter Zeilen, wenn man es ohne Dont-Cares darstellen will.
-void ConvertStringsToTVL(TVL_STR *arOut, uint32_t *u32NbLinesForTVLExp, uint32_t *u32NbDontCaresInTVLRaw, uint32_t u32LengthOfTVL, const char arIn[][NUMBER_OF_VARIABLES + 1]);
+// Funktion zum Verarbeiten der eingegeben Werte bei manueller Eingabe.
+void GetManualInput(char chInputArray [NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1]);
 
-// Funktion zum Umwandeln der TVL-Rohdaten in eine Form, in der keine Dont-Cares mehr vorkommen
-void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends);
+// Funktion zum Verarbeiten der eingegeben Werte bei Eingabe ueber Textdatei.
+void GetInputFromTextFile(char chInputArray [NUMBER_OF_ADDENDS][NUMBER_OF_VARIABLES + 1]);
 
-// Funktion zum Ueberpruefen, welche Felder wie oft abgedeckt sind. Darf nur mit erweiterter TVL ohne Dont-Cares gefuettert werden
-void PrintNumbersOfCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength, const char *u32TVLName);
+// Funktion zum Konvertieren einer TVL von String-Array in TVL_STR-Array
+void ConvertTVLFromStringToTVLStruct(TVL_STR *arOut, const char arIn[][NUMBER_OF_VARIABLES + 1], uint32_t u32LengthOfArIn);
 
-// Funktion zur Ausgabe der Summanden und der Felder, die sie jeweils abdecken
-void PrintInputAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, uint32_t u32LengthOfTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1], const char *u32TVLName);
-
+/************************************************************************************************
+*                  Funktionsdeklarationen Funktionen fuer Orthogonalisierung                    *
+************************************************************************************************/
 // Funktion zum Ueberpruefen ob ein Wert durch den anderen absorbiert wird
 bool boCheckAbsorption(TVL_STR strAbsorbing, TVL_STR strAbsorbed);
 
@@ -61,6 +67,21 @@ void FindAbsorptionFrame(bool *arboAddendAbsorbed, TVL_STR *arTVLIn);
 // Funktion zum Berechnen der orthogonalisierten TVL
 void CalcOrthTVL(TVL_STR *arTVLOrth, uint32_t *pu32OrthLength, TVL_STR *arTVLIn);
 
+/************************************************************************************************
+*                   Funktionsdeklarationen Funktionen fuer Check und Ausgabe                    *
+************************************************************************************************/
+// Funktion berechnet Anzahl benoetigter Zeilen, um TVL ohne dont cares darzustellen, sowie Anzahl Dont-Cares in jeder Zeile der eingegebenen TVL
+void GetInfoForTVLExp(uint32_t *u32NbLinesForTVLExp, uint32_t *aru32NbDontCaresInTVLRaw, TVL_STR *arTVLIn, uint32_t u32LengthOfTVLIn);
+
+// Funktion zum Umwandeln der TVL-Rohdaten in eine Form, in der keine Dont-Cares mehr vorkommen
+void ExpandTVL(TVL_STR *arOut, TVL_STR *arIn, uint32_t u32NumberOfAddends);
+
+// Funktion zur Ausgabe einer TVL und der Felder, die die einzelnen Summanden jeweils abdecken
+void PrintTVLAndCoverage(TVL_STR *arTVLExp, uint32_t *arNbDontCaresInTVL, uint32_t u32LengthOfTVL, char chTVLDataAsChar[][NUMBER_OF_VARIABLES + 1], const char *u32TVLName);
+
+// Funktion zum Ueberpruefen, welche Felder wie oft abgedeckt sind. Darf nur mit erweiterter TVL ohne Dont-Cares gefuettert werden
+void PrintNumbersOfCoverage(uint32_t *arOut, TVL_STR *arIn, uint32_t u32ArrayLength, const char *u32TVLName);
+
 // Funktion zur Ausgabe einer TVL als String
 void TVL_ToString(const TVL_STR *v, uint32_t n, char *out);
 
@@ -68,4 +89,4 @@ void TVL_ToString(const TVL_STR *v, uint32_t n, char *out);
 void CoverageCheck(const uint32_t *arOrigCovExp, const uint32_t *arOrthCovExp);
 
 // Funktion zum Ueberpruefen, ob es keine Ueberdeckung zwischen den Summanden der orthogonalisierten TVL gibt
-void NoOverlapCheck(const uint32_t *arOrthCovExp);
+void NoIntersectionCheck(const uint32_t *arOrthCovExp);
